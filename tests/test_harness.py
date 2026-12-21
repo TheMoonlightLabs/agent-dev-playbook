@@ -84,5 +84,26 @@ class TestAgentsMdLint(unittest.TestCase):
             self.assertTrue((Path(td) / "AGENTS.md").exists())
 
 
+    def test_surgical_patch_rejects_root_escape(self):
+        with tempfile.TemporaryDirectory() as outer:
+            inner = Path(outer) / "workspace"
+            inner.mkdir()
+            secret = Path(outer) / "outside.txt"
+            secret.write_text("do not touch\n", encoding="utf-8")
+            res = surgical_patch.patch_file(
+                str(secret),
+                [("do not touch", "pwned")],
+                root=str(inner),
+            )
+            self.assertEqual(res.applied, 0)
+            self.assertIn("escapes workspace root", res.error or "")
+            self.assertEqual(secret.read_text(encoding="utf-8"), "do not touch\n")
+
+    def test_critic_loop_no_shell_injection(self):
+        with tempfile.TemporaryDirectory() as td:
+            marker = Path(td) / "pwned"
+            res = critic_loop._run(f"python3 -c 'print(1)' ; touch {marker}", cwd=td)
+            self.assertFalse(marker.exists())
+
 if __name__ == "__main__":
     unittest.main()
