@@ -21,6 +21,7 @@ import argparse
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -40,7 +41,13 @@ DEBUG_PATTERNS = [
 
 
 def _run(cmd: str, cwd: str, timeout: int = 60) -> Dict[str, object]:
-    proc = subprocess.run(cmd, shell=True, cwd=cwd, capture_output=True, text=True, timeout=timeout)
+    argv = shlex.split(cmd)
+    if not argv:
+        return {"cmd": cmd, "returncode": 2, "stdout": "", "stderr": "Empty command", "ok": False}
+    try:
+        proc = subprocess.run(argv, shell=False, cwd=cwd, capture_output=True, text=True, timeout=timeout)
+    except FileNotFoundError as exc:
+        return {"cmd": cmd, "returncode": 127, "stdout": "", "stderr": str(exc), "ok": False}
     return {
         "cmd": cmd,
         "returncode": proc.returncode,
