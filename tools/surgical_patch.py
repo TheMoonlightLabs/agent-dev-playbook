@@ -153,7 +153,13 @@ def patch_file(
     dry_run: bool = False,
     verify_syntax: bool = True,
     fuzzy_threshold: float = 0.85,
+    root: Optional[str] = None,
 ) -> PatchResult:
+    if root is not None:
+        real_root = os.path.realpath(root)
+        real_target = os.path.realpath(file_path)
+        if os.path.commonpath([real_root, real_target]) != real_root:
+            return PatchResult(file_path, 0, [], "", False, f"Path escapes workspace root ({real_root}): {file_path}")
     p = Path(file_path)
     if not p.exists():
         return PatchResult(file_path, 0, [], "", False, f"File not found: {file_path}")
